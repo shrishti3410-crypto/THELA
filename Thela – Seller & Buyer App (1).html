@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Thela – Local Vendor Finder</title>
+<style>
+:root{--bg:#fffaf0;--card:#fff;--tx:#241a0e;--mu:#7a6a55;--pr:#e8590c;--bd:#eadfcc;--ok:#2b8a3e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1610;--card:#272017;--tx:#f5ead8;--mu:#b5a48b;--bd:#3a3023}}
+:root[data-theme="dark"]{--bg:#1b1610;--card:#272017;--tx:#f5ead8;--mu:#b5a48b;--bd:#3a3023}
+*{box-sizing:border-box}html{color-scheme:light dark}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,sans-serif;max-width:480px;margin:auto;padding:16px}
+h1{font-size:26px;margin:8px 0}h2{font-size:20px;margin:6px 0 12px}
+.mu{color:var(--mu);font-size:14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin:10px 0}
+button{background:var(--pr);color:#fff;border:0;border-radius:10px;padding:12px 16px;font-size:16px;width:100%;margin-top:8px;cursor:pointer}
+button.ghost{background:transparent;color:var(--pr);border:1px solid var(--pr)}
+input,select,textarea{width:100%;padding:11px;margin:5px 0 10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font-size:16px;font-family:inherit}
+label{font-size:13px;color:var(--mu)}
+.tabs{display:flex;gap:6px;margin-bottom:10px}.tabs button{margin:0;padding:9px}
+.big{font-size:40px}.err{color:#e03131;font-size:14px;min-height:18px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pill{background:var(--bd);border-radius:99px;padding:3px 10px;font-size:12px}
+a.call{display:block;text-align:center;background:var(--ok);color:#fff;border-radius:10px;padding:10px;text-decoration:none;margin-top:8px}
+.top{display:flex;justify-content:space-between;align-items:center}.top button{width:auto;margin:0;padding:8px 12px;font-size:14px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+var CATS=["Thela / Fruit","Sabzi wala","Cobbler (mochi)","Dudh wala","Kabadi wala","Chai / Nashta","Other"];
+var memStore={};
+function load(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return memStore[k]||d}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){memStore[k]=v}}
+var S={view:"home",role:null,mode:"login",err:""};
+var users=load("thela_users",[]);
+var session=load("thela_session",null);
+function $(h){document.getElementById("app").innerHTML=h}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function go(v,x){S.view=v;S.err="";if(x)for(var k in x)S[k]=x[k];render()}
+function me(){return users.filter(function(u){return session&&u.phone===session.phone&&u.role===session.role})[0]}
+
+function render(){
+ if(session&&me()){return me().role==="seller"?sellerHome():buyerHome()}
+ if(S.view==="home")return home();
+ return auth();
+}
+function home(){
+ $('<div style="text-align:center"><div class="big">🛒</div><h1>Thela</h1><p class="mu">Apne aas-paas ke thele wale, sabzi wale aur cobbler ko dhoondo — ya apni dukaan sabko dikhao.</p></div>'+
+ '<div class="card"><h2>🧑‍💼 Main Seller hoon</h2><p class="mu">Apni dukaan ya thela register karo, customers khud dhoondenge.</p><button onclick="go(\'auth\',{role:\'seller\',mode:\'signup\'})">Seller bano</button><button class="ghost" onclick="go(\'auth\',{role:\'seller\',mode:\'login\'})">Seller Login</button></div>'+
+ '<div class="card"><h2>🔍 Main Buyer hoon</h2><p class="mu">Paas ke vendors dhoondo aur seedha call karo.</p><button onclick="go(\'auth\',{role:\'buyer\',mode:\'signup\'})">Buyer bano</button><button class="ghost" onclick="go(\'auth\',{role:\'buyer\',mode:\'login\'})">Buyer Login</button></div>');
+}
+function auth(){
+ var sel=S.role==="seller",su=S.mode==="signup";
+ var h='<button class="ghost" style="width:auto;padding:6px 12px;font-size:14px" onclick="go(\'home\')">← Wapas</button>'+
+ '<h2>'+(sel?'🧑‍💼 Seller ':'🔍 Buyer ')+(su?'Sign up':'Login')+'</h2><div class="card">';
+ if(su)h+='<label>Aapka naam</label><input id="name">';
+ h+='<label>Mobile number</label><input id="phone" type="tel" inputmode="numeric" maxlength="10" placeholder="10 digit">'+
+ '<label>Password</label><input id="pass" type="password">';
+ if(su&&sel){
+  h+='<label>Dukaan / Thele ka naam</label><input id="shop">'+
+  '<label>Category</label><select id="cat">'+CATS.map(function(c){return'<option>'+c+'</option>'}).join('')+'</select>'+
+  '<label>Area / Mohalla</label><input id="area" placeholder="e.g. Sector 14, Gurgaon">'+
+  '<label>Timing</label><input id="time" placeholder="e.g. 8 AM – 8 PM">'+
+  '<label>Kya bechte ho / kaam (short)</label><textarea id="desc" rows="2"></textarea>';
+ }
+ if(su&&!sel)h+='<label>Aapka area</label><input id="area" placeholder="e.g. Sector 14, Gurgaon">';
+ h+='<div class="err">'+S.err+'</div><button onclick="submitAuth()">'+(su?'Account banao':'Login karo')+'</button>'+
+ '<button class="ghost" onclick="go(\'auth\',{mode:\''+(su?'login':'signup')+'\'})">'+(su?'Pehle se account hai? Login':'Naya account banao')+'</button></div>';
+ $(h);
+}
+function v(id){var e=document.getElementById(id);return e?e.value.trim():""}
+function submitAuth(){
+ var phone=v("phone"),pass=v("pass");
+ if(!/^[6-9]\d{9}$/.test(phone))return go("auth",{err:"Sahi 10 digit mobile number daalo."});
+ if(pass.length<4)return go("auth",{err:"Password kam se kam 4 character ka rakho."});
+ var ex=users.filter(function(u){return u.phone===phone&&u.role===S.role})[0];
+ if(S.mode==="login"){
+  if(!ex||ex.pass!==pass)return go("auth",{err:"Number ya password galat hai."});
+ }else{
+  if(ex)return go("auth",{err:"Ye number already register hai. Login karo."});
+  if(!v("name"))return go("auth",{err:"Naam daalo."});
+  var u={role:S.role,phone:phone,pass:pass,name:v("name"),area:v("area")};
+  if(S.role==="seller"){
+   if(!v("shop")||!v("area"))return go("auth",{err:"Dukaan ka naam aur area zaroori hai."});
+   u.shop=v("shop");u.cat=v("cat");u.time=v("time");u.desc=v("desc");u.open=true;
+  }
+  users.push(u);save("thela_users",users);
+ }
+ session={phone:phone,role:S.role};save("thela_session",session);render();
+}
+function logout(){session=null;save("thela_session",null);S.view="home";render()}
+
+function sellerHome(){
+ var u=me();
+ $('<div class="top"><h2>Namaste, '+esc(u.name)+' 👋</h2><button class="ghost" onclick="logout()">Logout</button></div>'+
+ '<div class="card"><div class="row"><b>'+esc(u.shop)+'</b><span class="pill">'+esc(u.cat)+'</span></div>'+
+ '<p class="mu">📍 '+esc(u.area)+'<br>🕐 '+esc(u.time||"Timing nahi di")+'<br>📞 '+esc(u.phone)+'</p><p>'+esc(u.desc)+'</p>'+
+ '<p>Status: <b style="color:'+(u.open?'var(--ok)':'#e03131')+'">'+(u.open?'Abhi khula hai ✅':'Band hai ⛔')+'</b></p>'+
+ '<button onclick="toggleOpen()">'+(u.open?'Dukaan band karo':'Dukaan khol do')+'</button></div>'+
+ '<div class="card"><h2>Profile edit karo</h2><label>Dukaan ka naam</label><input id="e_shop" value="'+esc(u.shop)+'">'+
+ '<label>Area</label><input id="e_area" value="'+esc(u.area)+'"><label>Timing</label><input id="e_time" value="'+esc(u.time)+'">'+
+ '<label>Description</label><textarea id="e_desc" rows="2">'+esc(u.desc)+'</textarea><button onclick="saveProfile()">Save karo</button></div>');
+}
+function toggleOpen(){var u=me();u.open=!u.open;save("thela_users",users);render()}
+function saveProfile(){var u=me();u.shop=v("e_shop")||u.shop;u.area=v("e_area")||u.area;u.time=v("e_time");u.desc=v("e_desc");save("thela_users",users);render()}
+
+var F={q:"",cat:"All"};
+function buyerHome(){
+ var u=me();
+ var list=users.filter(function(x){
+  if(x.role!=="seller")return false;
+  if(F.cat!=="All"&&x.cat!==F.cat)return false;
+  var t=(x.shop+" "+x.area+" "+x.desc+" "+x.cat).toLowerCase();
+  return t.indexOf(F.q.toLowerCase())>-1;
+ });
+ var h='<div class="top"><h2>Hi '+esc(u.name)+' 👋</h2><button class="ghost" onclick="logout()">Logout</button></div>'+
+ '<input id="q" placeholder="Search: area, naam, cheez…" value="'+esc(F.q)+'" oninput="F.q=this.value;buyerList()">'+
+ '<select onchange="F.cat=this.value;buyerHome()"><option>All</option>'+CATS.map(function(c){return'<option'+(F.cat===c?' selected':'')+'>'+c+'</option>'}).join('')+'</select><div id="list"></div>';
+ $(h);buyerList();
+}
+function buyerList(){
+ var list=users.filter(function(x){
+  if(x.role!=="seller")return false;
+  if(F.cat!=="All"&&x.cat!==F.cat)return false;
+  return(x.shop+" "+x.area+" "+x.desc+" "+x.cat).toLowerCase().indexOf(F.q.toLowerCase())>-1;
+ });
+ var el=document.getElementById("list");
+ el.innerHTML=list.length?list.map(function(x){
+  return'<div class="card"><div class="row"><b>'+esc(x.shop)+'</b><span class="pill">'+esc(x.cat)+'</span></div>'+
+  '<p class="mu">📍 '+esc(x.area)+' · 🕐 '+esc(x.time||"—")+'</p><p>'+esc(x.desc)+'</p>'+
+  '<span style="color:'+(x.open?'var(--ok)':'#e03131')+'">'+(x.open?'● Khula hai':'● Band hai')+'</span>'+
+  '<a class="call" href="tel:'+esc(x.phone)+'">📞 Call karo</a></div>'
+ }).join(''):'<p class="mu">Abhi koi vendor nahi mila. Pehle kisi Seller account se dukaan register karo.</p>';
+}
+render();
+</script>
+</body>
+</html>
